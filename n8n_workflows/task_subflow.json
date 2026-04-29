@@ -1,0 +1,88 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "url": "{{ $json.gemini_endpoint }}",
+        "method": "POST",
+        "jsonParameters": true,
+        "options": {},
+        "bodyParametersJson": "{{ $json.task_prompt }}"
+      },
+      "name": "Gemini Task Extraction",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [600, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "return JSON.parse($json[\"body\"]);"
+      },
+      "name": "Parse Task JSON",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [800, 300]
+    },
+    {
+      "parameters": {
+        "resource": "task",
+        "operation": "create",
+        "title": "={{ $json.titulo }}",
+        "dueDate": "={{ $json.fecha_limite }}",
+        "dueTime": "={{ $json.hora_limite }}",
+        "notes": "={{ $json.notas }}"
+      },
+      "name": "Google Tasks Create",
+      "type": "n8n-nodes-base.googleTasks",
+      "typeVersion": 1,
+      "position": [1000, 300]
+    },
+    {
+      "parameters": {
+        "text": "Tarea creada: {{ $json.titulo }} con fecha límite {{ $json.fecha_limite }} {{ $json.hora_limite }}."
+      },
+      "name": "Telegram Confirmation",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [1200, 300]
+    }
+  ],
+  "connections": {
+    "Gemini Task Extraction": {
+      "main": [
+        [
+          {
+            "node": "Parse Task JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Task JSON": {
+      "main": [
+        [
+          {
+            "node": "Google Tasks Create",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Tasks Create": {
+      "main": [
+        [
+          {
+            "node": "Telegram Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "metadata": {
+    "createdAt": "2026-04-29",
+    "description": "Subflow handling TAREA category"
+  }
+}

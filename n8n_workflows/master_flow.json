@@ -1,0 +1,226 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "updateFields": [],
+        "url": "{{ $json.message.text }}",
+        "method": "POST",
+        "jsonParameters": true,
+        "options": {}
+      },
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1,
+      "position": [
+        200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "chat_id",
+              "value": "={{ $json.message.chat.id }}"
+            },
+            {
+              "name": "text",
+              "value": "={{ $json.message.text }}"
+            }
+          ]
+        },
+        "keepOnlySet": true
+      },
+      "name": "Set Extract",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [
+        400,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent",
+        "method": "POST",
+        "jsonParameters": true,
+        "options": {
+          "bodyContentType": "json"
+        },
+        "bodyParametersJson": "{{\n  \"contents\": [\n    {\n      \"role\": \"user\",\n      \"parts\": [\n        {\n          \"text\": \"{{ $json.prompt }}\"\n        }\n      ]\n    }\n  ]\n}}",
+        "authentication": "={{ $credentials.geminiApiKey }}"
+      },
+      "name": "Gemini Classification",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [
+        600,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "functionCode": "return JSON.parse($json.body);")
+      },
+      "name": "Parse Gemini JSON",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        800,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "value": "={{ $json.categoria }}",
+        "rules": [
+          {
+            "value": "TAREA",
+            "output": "TAREA"
+          },
+          {
+            "value": "NOTA",
+            "output": "NOTA"
+          },
+          {
+            "value": "GASTO",
+            "output": "GASTO"
+          },
+          {
+            "value": "INGRESO",
+            "output": "INGRESO"
+          },
+          {
+            "value": "LINK",
+            "output": "LINK"
+          },
+          {
+            "value": "PREGUNTA",
+            "output": "PREGUNTA"
+          }
+        ]
+      },
+      "name": "Switch Category",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "sheetId": "{{ $env.GOOGLE_SHEETS_SPREADSHEET_ID }}",
+        "range": "registros!A1",
+        "valueInputMode": "RAW",
+        "append": true,
+        "options": {
+          "headers": ["id","timestamp","usuario_id","categoria","mensaje_original","dato_extraido_json","etiquetas","estado"]
+        },
+        "jsonParameters": true,
+        "bodyParametersJson": "{{\n  \"id\": $json.id,\n  \"timestamp\": $json.timestamp,\n  \"usuario_id\": $json.chat_id,\n  \"categoria\": $json.categoria,\n  \"mensaje_original\": $json.text,\n  \"dato_extraido_json\": $json.body,\n  \"etiquetas\": $json.etiquetas,\n  \"estado\": \"procesado\"\n}}"
+      },
+      "name": "Google Sheets Log",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "Confirmado: {{ $json.categoria }} registrada."
+      },
+      "name": "Telegram Confirmation",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        1400,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Extract",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Extract": {
+      "main": [
+        [
+          {
+            "node": "Gemini Classification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Classification": {
+      "main": [
+        [
+          {
+            "node": "Parse Gemini JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Gemini JSON": {
+      "main": [
+        [
+          {
+            "node": "Switch Category",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch Category": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets Log",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets Log": {
+      "main": [
+        []
+      ]
+    },
+    "Telegram Confirmation": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {},
+  "id": "master_flow",
+  "name": "GestorIA Master Flow",
+  "typeVersion": 1,
+  "nodesVersion": "10.0.0"
+}
